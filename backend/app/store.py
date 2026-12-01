@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import sqlite3
 
-from app.seed import SEED_ROWS
+from app.seed import SEED_ROWS, SEED_CROSS_REFS, SEED_LINK_STATES
 
 
 class Store:
@@ -29,11 +29,25 @@ class Store:
                 "CREATE TABLE IF NOT EXISTS cross_refs (source_module TEXT, source_id INTEGER, "
                 "target_module TEXT, target_id INTEGER, ref_type TEXT, PRIMARY KEY (source_module, source_id, target_module, target_id, ref_type))"
             )
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS link_states (ref_key TEXT PRIMARY KEY, payload TEXT NOT NULL)"
+            )
             db.executemany(
                 "INSERT OR IGNORE INTO modules VALUES (?,?)",
                 [
                     (name, json.dumps(rows, ensure_ascii=False))
                     for name, rows in SEED_ROWS.items()
+                ],
+            )
+            db.executemany(
+                "INSERT OR IGNORE INTO cross_refs VALUES (?,?,?,?,?)",
+                [tuple(ref) for ref in SEED_CROSS_REFS],
+            )
+            db.executemany(
+                "INSERT OR IGNORE INTO link_states VALUES (?,?)",
+                [
+                    (state["ref_key"], json.dumps(state, ensure_ascii=False))
+                    for state in SEED_LINK_STATES
                 ],
             )
 
@@ -175,6 +189,32 @@ class Store:
         return [
             {"source_module": r[0], "source_id": r[1], "ref_type": r[2]} for r in rows
         ]
+
+    def get_source_ids_for_ref_type(self, ref_type: str, source_module: str | None = None) -> set[int]:
+        """所有已建立某类关联的源记录 id（用于候选过滤：已挂接的挂图不再候选）。"""
+        db = self._active_db()
+        if db:
+            if source_module:
+                rows = db.execute(
+                    "SELECT DISTINCT source_id FROM cross_refs WHERE ref_type=? AND source_module=?",
+                    (ref_type, source_module),
+                ).fetchall()
+            else:
+                rows = db.execute(
+                    "SELECT DISTINCT source_id FROM cross_refs WHERE ref_type=?", (ref_type,)
+                ).fetchall()
+            return {int(r[0]) for r in rows}
+        with closing(self.connect()) as conn:
+            if source_module:
+                rows = conn.execute(
+                    "SELECT DISTINCT source_id FROM cross_refs WHERE ref_type=? AND source_module=?",
+                    (ref_type, source_module),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT DISTINCT source_id FROM cross_refs WHERE ref_type=?", (ref_type,)
+                ).fetchall()
+        return {int(r[0]) for r in rows}
 
     def auto_generate_dispatch(self, patrol_route_id):
         """Automatically generate dispatch tasks from a patrol route plan."""
@@ -338,6 +378,46 @@ class Store:
         """Get photos linked to a water sample."""
         refs = self.get_refs_to("water_sample", sample_id, "photo_of_sample")
         return [self.find(r["source_module"], r["source_id"]) for r in refs if self.find(r["source_module"], r["source_id"])]
+
+    def get_bankline_photos(self, bankline_id):
+        """Get photos linked to a bankline observation."""
+        refs = self.get_refs_to("bankline", bankline_id, "photo_of_bankline")
+        return [self.find(r["source_module"], r["source_id"]) for r in refs if self.find(r["source_module"], r["source_id"])]
+
+    @staticmethod
+    def link_state_key(source_module, source_id, target_module, target_id, ref_type):
+        return f"{source_module}:{source_id}->{target_module}:{target_id}:{ref_type}"
+
+    def upsert_link_state(self, ref_key: str, state: dict) -> None:
+        """Create or replace the verification state of a cross-module link."""
+        payload = json.dumps(state, ensure_ascii=False)
+        db = self._active_db()
+        if db:
+            db.execute(
+                "INSERT INTO link_states (ref_key, payload) VALUES (?,?) "
+                "ON CONFLICT(ref_key) DO UPDATE SET payload=excluded.payload",
+                (ref_key, payload),
+            )
+        else:
+            with closing(self.connect()) as conn, conn:
+                conn.execute(
+                    "INSERT INTO link_states (ref_key, payload) VALUES (?,?) "
+                    "ON CONFLICT(ref_key) DO UPDATE SET payload=excluded.payload",
+                    (ref_key, payload),
+                )
+
+    def get_link_state(self, ref_key: str) -> dict | None:
+        db = self._active_db()
+        if db:
+            row = db.execute(
+                "SELECT payload FROM link_states WHERE ref_key=?", (ref_key,)
+            ).fetchone()
+            return json.loads(row[0]) if row else None
+        with closing(self.connect()) as conn:
+            row = conn.execute(
+                "SELECT payload FROM link_states WHERE ref_key=?", (ref_key,)
+            ).fetchone()
+        return json.loads(row[0]) if row else None
 
     def overview(self):
         with closing(self.connect()) as db:

@@ -15,6 +15,16 @@ class PageResult(BaseModel, Generic[T]):
     size: int = 20
 
 
+class RosterPageResult(PageResult[T]):
+    """清单分页结果；额外回传本次提交的冻结名册令牌与范围（均为增量字段）。"""
+
+    roster_id: str | None = None
+    roster_scope: str | None = None
+    roster_total: int | None = None
+    snapshot_at: float | None = None
+    condition: dict[str, Any] | None = None
+
+
 class ActionResult(BaseModel):
     ok: bool
     message: str
@@ -29,3 +39,5 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 名册核认/复测等需要操作人身份的动作使用；通用动作可忽略。
+    operator: str | None = None

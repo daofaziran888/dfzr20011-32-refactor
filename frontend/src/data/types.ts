@@ -26,14 +26,52 @@ export type PageResult = {
   total: number
   page: number
   size: number
+  /** 本次查询提交的冻结名册令牌（列表/导出共用）。 */
+  roster_id?: string | null
+  roster_scope?: string | null
+  roster_total?: number | null
+  snapshot_at?: number | null
+  condition?: Record<string, unknown> | null
 }
 
 export type ActionResult = {
   ok: boolean
   message: string
+  entry?: EntryRow | null
 }
 
 export type OverviewResult = {
   cards: { label: string; value: number }[]
   modules: { name: string; created: number; pending: number; abnormal: number }[]
+}
+
+/** 影像挂接的核认状态（存储在 cross_refs 对应的 link_states 中）。 */
+export type LinkState = {
+  ref_key?: string
+  bound_by?: string | null
+  bound_at?: string | null
+  verified?: boolean
+  verified_by?: string | null
+  verified_at?: string | null
+  note?: string | null
+  [key: string]: unknown
+}
+
+export type BoundPhotoItem = {
+  photo: EntryRow
+  state: LinkState
+  verified: boolean
+}
+
+export type BindingView = {
+  point: EntryRow
+  roster_id?: string | null
+  in_roster: boolean
+  scope?: string | null
+  scope_label?: string | null
+  bound: BoundPhotoItem[]
+  candidates: EntryRow[]
+  bound_total: number
+  verified_total: number
+  all_verified: boolean
 }

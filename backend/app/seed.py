@@ -491,3 +491,264 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
         },
     ],
 }
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# 东堤/西堤 沿岸名册场景
+#
+# 界桩标识(marker)与岸线变化(bankline)共用同一套“河段/堤段”条件含义：
+#   东段 = 东堤范围，西段 = 西堤范围；河段条件是跨两个模块的共享语义，
+#   不作为 CSV 列（既有 CSV 列保持不变），而是行上的名册范围元数据。
+#
+# 东段·东堤名册包含 31 个“待复测”岸线点，每个点已挂 1 张观测挂图，
+# 挂图均“挂上但尚未核认”，因此 31 点仍留在待复测。
+# 西段另有一个与东堤第 3 点同名（观测点位完全相同）的点位，用于核对
+# 名称相同时必须按 id + 名册范围区分，不能串名单。
+# ═══════════════════════════════════════════════════════════════════════
+
+EAST_SECTION = "东段"
+EAST_DIKE = "东堤"
+WEST_SECTION = "西段"
+WEST_DIKE = "西堤"
+EAST_PENDING_RETEST_COUNT = 31
+# 东堤第 3 点与西堤 id=36 的观测点位同名。
+SAME_NAME_OBSERVATION = "K12+300岸线观测点"
+
+_BANKLINE_CHANGE_TYPES = ["侵蚀", "淤积", "崩塌", "冲刷"]
+
+
+def _build_east_bankline_rows() -> list[dict[str, Any]]:
+    """东堤 31 个待复测点：bankline id 5..35。"""
+    rows: list[dict[str, Any]] = []
+    for i in range(1, EAST_PENDING_RETEST_COUNT + 1):
+        entry_id = 4 + i
+        # 第 3 点使用与西堤同名点完全一致的观测点位名称。
+        point_name = SAME_NAME_OBSERVATION if i == 3 else f"东堤K0+{100 + i * 20:03d}观测点"
+        rows.append(
+            {
+                "id": entry_id,
+                "status": "待复测",
+                "pending": True,
+                "abnormal": False,
+                "观测点位": point_name,
+                "变化类型": _BANKLINE_CHANGE_TYPES[i % len(_BANKLINE_CHANGE_TYPES)],
+                "变化幅度": f"{0.3 + (i % 6) * 0.2:.1f}m",
+                "记录日期": f"2026-11-{min(1 + i % 28, 28):02d}",
+                "登记编号": f"BANK-ED-{i:03d}",
+                "负责人": "周敏",
+                "生效版本": "v1.0",
+                "备注说明": f"东堤东段第{i:02d}号待复测点，观测挂图已挂接，待另一名复测员核认",
+                # 共享河段条件使用的名册范围元数据（不进入 LIST_FIELDS/CSV 列）。
+                "河段": EAST_SECTION,
+                "堤段": EAST_DIKE,
+                "复测状态": "待复测",
+            }
+        )
+    return rows
+
+
+EAST_BANKLINE_ROWS = _build_east_bankline_rows()
+
+WEST_BANKLINE_ROWS: list[dict[str, Any]] = [
+    {
+        # 与东堤 id=7（BANK-ED-003）同名的另一个点：id 不同、范围不同。
+        "id": 36, "status": "待复测", "pending": True, "abnormal": False,
+        "观测点位": SAME_NAME_OBSERVATION,
+        "变化类型": "侵蚀", "变化幅度": "0.6m", "记录日期": "2026-11-20",
+        "登记编号": "BANK-WD-001", "负责人": "李监测", "生效版本": "v1.0",
+        "备注说明": "西堤K12+300同名观测点，注意与东堤K12+300按编号区分",
+        "河段": WEST_SECTION, "堤段": WEST_DIKE, "复测状态": "待复测",
+    },
+    {
+        "id": 37, "status": "待复测", "pending": True, "abnormal": False,
+        "观测点位": "西堤K0+260观测点",
+        "变化类型": "淤积", "变化幅度": "0.9m", "记录日期": "2026-11-22",
+        "登记编号": "BANK-WD-002", "负责人": "李监测", "生效版本": "v1.0",
+        "备注说明": "西堤南段泥沙淤积，待复测",
+        "河段": WEST_SECTION, "堤段": WEST_DIKE, "复测状态": "待复测",
+    },
+    {
+        "id": 38, "status": "已确认", "pending": False, "abnormal": False,
+        "观测点位": "西堤K0+480观测点",
+        "变化类型": "稳定", "变化幅度": "0.0m", "记录日期": "2026-11-18",
+        "登记编号": "BANK-WD-003", "负责人": "李监测", "生效版本": "v1.0",
+        "备注说明": "西堤护岸稳定，复测通过",
+        "河段": WEST_SECTION, "堤段": WEST_DIKE, "复测状态": "已核认",
+    },
+]
+
+EAST_MARKER_ROWS: list[dict[str, Any]] = [
+    {
+        "id": 5, "status": "已确认", "pending": False, "abnormal": False,
+        "界桩编号": "MARK-DD-001", "经纬度": "N32°41'10\" E117°21'20\"",
+        "设置日期": "2025-05-06", "维护状态": "完好",
+        "登记编号": "MARK-DD-001", "负责人": "张巡护", "生效版本": "v1.0",
+        "备注说明": "东段东堤01号界桩，沿岸名册交接点",
+        "河段": EAST_SECTION, "堤段": EAST_DIKE,
+    },
+    {
+        "id": 6, "status": "已确认", "pending": False, "abnormal": False,
+        "界桩编号": "MARK-DD-002", "经纬度": "N32°41'22\" E117°21'35\"",
+        "设置日期": "2025-05-06", "维护状态": "完好",
+        "登记编号": "MARK-DD-002", "负责人": "张巡护", "生效版本": "v1.0",
+        "备注说明": "东段东堤02号界桩，沿岸名册交接点",
+        "河段": EAST_SECTION, "堤段": EAST_DIKE,
+    },
+    {
+        "id": 7, "status": "已确认", "pending": False, "abnormal": True,
+        "界桩编号": "MARK-DD-003", "经纬度": "N32°41'35\" E117°21'48\"",
+        "设置日期": "2025-03-12", "维护状态": "倾斜",
+        "登记编号": "MARK-DD-003", "负责人": "赵巡护", "生效版本": "v1.0",
+        "备注说明": "东段东堤03号界桩倾斜，需扶正",
+        "河段": EAST_SECTION, "堤段": EAST_DIKE,
+    },
+    {
+        "id": 8, "status": "已确认", "pending": False, "abnormal": False,
+        "界桩编号": "MARK-DD-004", "经纬度": "N32°41'48\" E117°22'02\"",
+        "设置日期": "2025-05-06", "维护状态": "完好",
+        "登记编号": "MARK-DD-004", "负责人": "张巡护", "生效版本": "v1.0",
+        "备注说明": "东段东堤04号界桩",
+        "河段": EAST_SECTION, "堤段": EAST_DIKE,
+    },
+    {
+        "id": 9, "status": "待确认", "pending": True, "abnormal": False,
+        "界桩编号": "MARK-DD-005", "经纬度": "N32°42'01\" E117°22'16\"",
+        "设置日期": "2026-11-25", "维护状态": "新设",
+        "登记编号": "MARK-DD-005", "负责人": "王河长", "生效版本": "v1.0",
+        "备注说明": "东段东堤新增界桩，待验收",
+        "河段": EAST_SECTION, "堤段": EAST_DIKE,
+    },
+    {
+        "id": 10, "status": "已确认", "pending": False, "abnormal": False,
+        "界桩编号": "MARK-DD-006", "经纬度": "N32°42'14\" E117°22'29\"",
+        "设置日期": "2025-05-06", "维护状态": "完好",
+        "登记编号": "MARK-DD-006", "负责人": "张巡护", "生效版本": "v1.0",
+        "备注说明": "东段东堤06号界桩，东堤末端",
+        "河段": EAST_SECTION, "堤段": EAST_DIKE,
+    },
+]
+
+WEST_MARKER_ROWS: list[dict[str, Any]] = [
+    {
+        "id": 11, "status": "已确认", "pending": False, "abnormal": False,
+        "界桩编号": "MARK-XD-001", "经纬度": "N32°38'05\" E117°10'11\"",
+        "设置日期": "2025-06-18", "维护状态": "完好",
+        "登记编号": "MARK-XD-001", "负责人": "李监测", "生效版本": "v1.0",
+        "备注说明": "西段西堤01号界桩",
+        "河段": WEST_SECTION, "堤段": WEST_DIKE,
+    },
+    {
+        "id": 12, "status": "已确认", "pending": False, "abnormal": False,
+        "界桩编号": "MARK-XD-002", "经纬度": "N32°38'18\" E117°10'27\"",
+        "设置日期": "2025-06-18", "维护状态": "完好",
+        "登记编号": "MARK-XD-002", "负责人": "李监测", "生效版本": "v1.0",
+        "备注说明": "西段西堤02号界桩",
+        "河段": WEST_SECTION, "堤段": WEST_DIKE,
+    },
+]
+
+
+def _build_east_bound_photos() -> list[dict[str, Any]]:
+    """31 张已挂到东堤待复测点的观测挂图：photo id 201..231。"""
+    photos: list[dict[str, Any]] = []
+    for i, point in enumerate(EAST_BANKLINE_ROWS, start=1):
+        photos.append(
+            {
+                "id": 200 + i,
+                "status": "已确认", "pending": False, "abnormal": False,
+                "拍摄位置": point["观测点位"],
+                "拍摄时间": f"2026-11-{min(20 + i % 8, 28):02d}",
+                "图片描述": f"东堤待复测观测挂图{i:02d}",
+                "分类标签": "岸线变化",
+                "登记编号": f"PHOT-ED-{i:03d}",
+                "负责人": "李监测",
+                "生效版本": "v1.0",
+                "备注说明": f"对应岸线 {point['登记编号']}，已挂接但尚未核认",
+                "河段": EAST_SECTION,
+                "堤段": EAST_DIKE,
+                "挂图类型": "观测挂图",
+            }
+        )
+    return photos
+
+
+EAST_BOUND_PHOTO_ROWS = _build_east_bound_photos()
+
+# 尚未挂接、当前可办的东堤观测挂图（绑定面板的候选）。
+EAST_CANDIDATE_PHOTO_ROWS: list[dict[str, Any]] = [
+    {
+        "id": 240 + j, "status": ("待确认" if j <= 2 else "已确认"),
+        "pending": j <= 2, "abnormal": False,
+        "拍摄位置": f"东堤K0+{300 + j * 40:03d}观测点",
+        "拍摄时间": f"2026-11-{24 + j:02d}",
+        "图片描述": f"东堤观测挂图（候挂）{j:02d}",
+        "分类标签": "岸线变化", "登记编号": f"PHOT-ED-C{j:02d}",
+        "负责人": "周敏", "生效版本": "v1.0",
+        "备注说明": "名册内当前可挂接的观测挂图",
+        "河段": EAST_SECTION, "堤段": EAST_DIKE, "挂图类型": "观测挂图",
+    }
+    for j in range(1, 7)
+]
+
+WEST_CANDIDATE_PHOTO_ROWS: list[dict[str, Any]] = [
+    {
+        "id": 250 + j, "status": "已确认", "pending": False, "abnormal": False,
+        "拍摄位置": f"西堤K0+{200 + j * 60:03d}观测点",
+        "拍摄时间": "2026-11-23",
+        "图片描述": f"西堤观测挂图（候挂）{j:02d}",
+        "分类标签": "岸线变化", "登记编号": f"PHOT-WD-C{j:02d}",
+        "负责人": "李监测", "生效版本": "v1.0",
+        "备注说明": "西段名册候选挂图",
+        "河段": WEST_SECTION, "堤段": WEST_DIKE, "挂图类型": "观测挂图",
+    }
+    for j in range(1, 3)
+]
+
+# 把场景行并入既有模块数据（追加在通用种子之后，不改变原有 id 与顺序）。
+SEED_ROWS["bankline"].extend(EAST_BANKLINE_ROWS)
+SEED_ROWS["bankline"].extend(WEST_BANKLINE_ROWS)
+SEED_ROWS["marker"].extend(EAST_MARKER_ROWS)
+SEED_ROWS["marker"].extend(WEST_MARKER_ROWS)
+SEED_ROWS["photo"].extend(EAST_BOUND_PHOTO_ROWS)
+SEED_ROWS["photo"].extend(EAST_CANDIDATE_PHOTO_ROWS)
+SEED_ROWS["photo"].extend(WEST_CANDIDATE_PHOTO_ROWS)
+
+
+def link_state_key(source_module: str, source_id: int, target_module: str,
+                   target_id: int, ref_type: str) -> str:
+    """跨模块挂接的核认状态主键，与 store 中 cross_refs 对应。"""
+    return f"{source_module}:{source_id}->{target_module}:{target_id}:{ref_type}"
+
+
+# 既有影像绑定关系（cross_refs 种子）：31 张东堤挂图 -> 31 个东堤待复测点，
+# 另保留 PHOT-0002 -> BANK-0002 的既有岸线绑定。
+SEED_CROSS_REFS: list[tuple[str, int, str, int, str]] = [
+    ("photo", 2, "bankline", 2, "photo_of_bankline"),
+]
+SEED_LINK_STATES: list[dict[str, Any]] = [
+    {
+        "ref_key": link_state_key("photo", 2, "bankline", 2, "photo_of_bankline"),
+        "bound_by": "赵巡护",
+        "bound_at": "2026-10-03T10:00:00+08:00",
+        "verified": True,
+        "verified_by": "王河长",
+        "verified_at": "2026-10-04T09:30:00+08:00",
+        "note": "暴雨塌方现场照片，已核认",
+    },
+]
+for _i, _point in enumerate(EAST_BANKLINE_ROWS, start=1):
+    _photo_id = 200 + _i
+    _bankline_id = _point["id"]
+    _ref = ("photo", _photo_id, "bankline", _bankline_id, "photo_of_bankline")
+    SEED_CROSS_REFS.append(_ref)
+    SEED_LINK_STATES.append(
+        {
+            "ref_key": link_state_key(*_ref),
+            "bound_by": "周敏",
+            "bound_at": "2026-11-28T08:30:00+08:00",
+            "verified": False,
+            "verified_by": None,
+            "verified_at": None,
+            "note": "名册出具时已挂上观测挂图，尚未由另一名复测员核认",
+        }
+    )
